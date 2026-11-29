@@ -10,7 +10,7 @@ namespace PolyhedronLab
     {
         private readonly Renderer _renderer = new Renderer();
         private Polyhedron _poly;
-        private Matrix4x4 _modelMatrix = Matrix4x4.Identity();
+        private readonly TabState _tabState = new TabState();
 
         public Form1()
         {
@@ -22,6 +22,7 @@ namespace PolyhedronLab
 
             cmbShape.SelectedIndex = 1;   // по умолчанию — куб
             _poly = PolyhedraFactory.Create(cmbShape.SelectedIndex);
+            _tabState.InitialSnapshot = new TabSnapshot { ModelMatrix = Matrix4x4.Identity(), Poly = _poly };
             _renderer.PerspectiveMode = rbPerspective.Checked;
             lblStatus.Text = "Готово.";
         }
@@ -33,14 +34,16 @@ namespace PolyhedronLab
             if (canvas.Width == 0 || canvas.Height == 0) return;
             e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             if (_poly == null) return;
-            var display = _poly.Transformed(_modelMatrix);
+            var display = _poly.Transformed(_tabState.ModelMatrix);
             _renderer.Draw(e.Graphics, display, canvas.Width / 2, canvas.Height / 2);
         }
 
         private void cmbShape_SelectedIndexChanged(object sender, EventArgs e)
         {
+            _tabState.History.Clear();
             _poly = PolyhedraFactory.Create(cmbShape.SelectedIndex);
-            _modelMatrix = Matrix4x4.Identity();
+            _tabState.ModelMatrix = Matrix4x4.Identity();
+            _tabState.InitialSnapshot = new TabSnapshot { ModelMatrix = Matrix4x4.Identity(), Poly = _poly };
             lblStatus.Text = $"Загружен: {cmbShape.Text}";
             canvas.Invalidate();
         }
@@ -54,8 +57,10 @@ namespace PolyhedronLab
                 {
                     try
                     {
+                        _tabState.History.Clear();
                         _poly = ObjParser.Load(ofd.FileName);
-                        _modelMatrix = Matrix4x4.Identity();
+                        _tabState.ModelMatrix = Matrix4x4.Identity();
+                        _tabState.InitialSnapshot = new TabSnapshot { ModelMatrix = Matrix4x4.Identity(), Poly = _poly };
                         lblStatus.Text = $"Загружен: {Path.GetFileName(ofd.FileName)}";
                         canvas.Invalidate();
                     }
@@ -74,7 +79,7 @@ namespace PolyhedronLab
                 {
                     try
                     {
-                        ObjParser.Save(_poly.Transformed(_modelMatrix), sfd.FileName);
+                        ObjParser.Save(_poly.Transformed(_tabState.ModelMatrix), sfd.FileName);
                         lblStatus.Text = "Сохранено.";
                     }
                     catch (Exception ex) { MessageBox.Show("Ошибка: " + ex.Message); }
@@ -92,12 +97,12 @@ namespace PolyhedronLab
                 {
                     case 0: Require(p, 3); op = Matrix4x4.Translate(p[0], p[1], p[2]); break;
                     case 1: Require(p, 3); op = Matrix4x4.Scale(p[0], p[1], p[2]); break;
-                    case 2: Require(p, 1); op = Matrix4x4.ScaleAboutCenter(_poly.Center, p[0]); break;
-                    case 3: Require(p, 1); op = Matrix4x4.RotateX(p[0]); break;
-                    case 4: Require(p, 1); op = Matrix4x4.RotateY(p[0]); break;
-                    case 5: Require(p, 1); op = Matrix4x4.RotateZ(p[0]); break;
+                    case 2: Require(p, 1); op = Matrix4x4.RotateX(p[0]); break;
+                    case 3: Require(p, 1); op = Matrix4x4.RotateY(p[0]); break;
+                    case 4: Require(p, 1); op = Matrix4x4.RotateZ(p[0]); break;
                 }
-                _modelMatrix = op * _modelMatrix;
+                // Сохраняем текущее состояние в стек и применяем преобразование
+                _tabState.PushAndApply(op, false, _poly, null);
                 lblStatus.Text = "Применено.";
                 canvas.Invalidate();
             }
@@ -106,16 +111,31 @@ namespace PolyhedronLab
 
         private void btnReset_Click(object sender, EventArgs e)
         {
-            _modelMatrix = Matrix4x4.Identity();
+            if (_tabState.InitialSnapshot != null)
+            {
+                _tabState.ModelMatrix = _tabState.InitialSnapshot.ModelMatrix;
+            }
+            else
+            {
+                _tabState.ModelMatrix = Matrix4x4.Identity();
+            }
+            _tabState.History.Clear();
             lblStatus.Text = "Сброс.";
             canvas.Invalidate();
         }
 
         private void btnUndo_Click(object sender, EventArgs e)
         {
-            _modelMatrix = Matrix4x4.Identity();
-            lblStatus.Text = "Отменено.";
-            canvas.Invalidate();
+            var snap = _tabState.Undo();
+            if (snap != null)
+            {
+                lblStatus.Text = "Отменено.";
+                canvas.Invalidate();
+            }
+            else
+            {
+                lblStatus.Text = "Нечего отменять.";
+            }
         }
 
         private void btnApplyLight_Click(object sender, EventArgs e)

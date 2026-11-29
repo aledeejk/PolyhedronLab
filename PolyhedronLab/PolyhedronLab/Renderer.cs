@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 
 namespace PolyhedronLab
 {
@@ -55,7 +55,6 @@ namespace PolyhedronLab
                 }
             }
 
-            // Нормали вершин (в мировых координатах).
             var vertexNormals = poly.ComputeVertexNormals();
 
             var visibleFaces = new List<(Face face, double avg)>();
@@ -74,18 +73,60 @@ namespace PolyhedronLab
             }
             visibleFaces.Sort((a, b) => a.avg.CompareTo(b.avg));
 
+            // Буфер для быстрой отрисовки через LockBits
+            int width = (int)Math.Max(1, g.VisibleClipBounds.Width);
+            int height = (int)Math.Max(1, g.VisibleClipBounds.Height);
+
+            using (var bmp = new Bitmap(width, height, PixelFormat.Format32bppArgb))
+            {
+                var bmpData = bmp.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, bmp.PixelFormat);
+                int stride = bmpData.Stride;
+                IntPtr ptr = bmpData.Scan0;
+                int bytes = Math.Abs(stride) * height;
+                byte[] rgbValues = new byte[bytes];
+
+                // Инициализация белым цветом фона
+                for (int i = 0; i < rgbValues.Length; i += 4)
+                {
+                    rgbValues[i] = 255;     // B
+                    rgbValues[i + 1] = 255; // G
+                    rgbValues[i + 2] = 255; // R
+                    rgbValues[i + 3] = 255; // A
+                }
+
+                foreach (var (face, _) in visibleFaces)
+                {
+                    var pts = new PointF[face.Indices.Count];
+                    var colors = new Color[face.Indices.Count];
+                    for (int i = 0; i < face.Indices.Count; i++)
+                    {
+                        int vi = face.Indices[i];
+                        pts[i] = projected[vi];
+                        colors[i] = ShadeLambert(worldCoords[vi], vertexNormals[vi]);
+                    }
+
+                    // Разбиение многоугольника на треугольники и растеризация в массив байт
+                    for (int i = 1; i < pts.Length - 1; i++)
+                    {
+                        RasterizeTriangleGouraud(rgbValues, width, height, stride,
+                            pts[0], pts[i], pts[i + 1],
+                            colors[0], colors[i], colors[i + 1]);
+                    }
+                }
+
+                System.Runtime.InteropServices.Marshal.Copy(rgbValues, 0, ptr, bytes);
+                bmp.UnlockBits(bmpData);
+
+                g.DrawImage(bmp, 0, 0);
+            }
+
+            // Отрисовка границ полигона поверх заливки
             foreach (var (face, _) in visibleFaces)
             {
-                // --- Шейдинг Гуро ---
                 var pts = new PointF[face.Indices.Count];
-                var colors = new Color[face.Indices.Count];
                 for (int i = 0; i < face.Indices.Count; i++)
-                {
-                    int vi = face.Indices[i];
-                    pts[i] = projected[vi];
-                    colors[i] = ShadeLambert(worldCoords[vi], vertexNormals[vi]);
-                }
-                FillPolygonGouraud(g, pts, colors);
+                    pts[i] = projected[face.Indices[i]];
+
                 using (var pen = new Pen(Color.FromArgb(60, 0, 0, 60), 1f))
                     g.DrawPolygon(pen, pts);
             }
@@ -93,7 +134,6 @@ namespace PolyhedronLab
 
         private Color ShadeLambert(Point3D point, Point3D normal)
         {
-            // Модель Ламберта: диффузное отражение.
             var L = (Light.Position - point).Normalized();
             var N = normal.Normalized();
             double diff = Math.Max(0.0, Point3D.Dot(N, L));
@@ -106,39 +146,20 @@ namespace PolyhedronLab
             return Color.FromArgb(255, r, gg, b);
         }
 
-        /// <summary>
-        /// Заливка полигона методом Гуро: билинейная интерполяция цвета между вершинами.
-        /// </summary>
-        private void FillPolygonGouraud(Graphics g, PointF[] pts, Color[] colors)
+        private void RasterizeTriangleGouraud(byte[] rgbValues, int imgWidth, int imgHeight, int stride,
+            PointF a, PointF b, PointF c, Color ca, Color cb, Color cc)
         {
-            if (pts.Length < 3) return;
-            using (var bmp = new Bitmap((int)g.VisibleClipBounds.Width, (int)g.VisibleClipBounds.Height))
-            {
-                // Для скорости используем GraphicsPath и градиент — но в общем случае
-                // нужно попиксельно интерполировать. Для задачи достаточно разбить
-                // полигон на треугольники и залить каждый по Гуро.
-                for (int i = 1; i < pts.Length - 1; i++)
-                {
-                    FillTriangleGouraud(g, pts[0], pts[i], pts[i + 1],
-                        colors[0], colors[i], colors[i + 1]);
-                }
-            }
-        }
-
-        private void FillTriangleGouraud(Graphics g, PointF a, PointF b, PointF c,
-            Color ca, Color cb, Color cc)
-        {
-            // Растеризация с интерполяцией цвета по барицентрическим координатам.
-            int minX = (int)Math.Min(a.X, Math.Min(b.X, c.X));
-            int maxX = (int)Math.Max(a.X, Math.Max(b.X, c.X));
-            int minY = (int)Math.Min(a.Y, Math.Min(b.Y, c.Y));
-            int maxY = (int)Math.Max(a.Y, Math.Max(b.Y, c.Y));
+            int minX = (int)Math.Max(0, Math.Min(a.X, Math.Min(b.X, c.X)));
+            int maxX = (int)Math.Min(imgWidth - 1, Math.Max(a.X, Math.Max(b.X, c.X)));
+            int minY = (int)Math.Max(0, Math.Min(a.Y, Math.Min(b.Y, c.Y)));
+            int maxY = (int)Math.Min(imgHeight - 1, Math.Max(a.Y, Math.Max(b.Y, c.Y)));
 
             float d = (b.Y - c.Y) * (a.X - c.X) + (c.X - b.X) * (a.Y - c.Y);
             if (Math.Abs(d) < 1e-5f) return;
 
             for (int y = minY; y <= maxY; y++)
             {
+                int rowOffset = y * stride;
                 for (int x = minX; x <= maxX; x++)
                 {
                     float w0 = ((b.Y - c.Y) * (x - c.X) + (c.X - b.X) * (y - c.Y)) / d;
@@ -148,9 +169,16 @@ namespace PolyhedronLab
 
                     int r = (int)(w0 * ca.R + w1 * cb.R + w2 * cc.R);
                     int gg = (int)(w0 * ca.G + w1 * cb.G + w2 * cc.G);
-                    int bb = (int)(w0 * ca.B + w1 * cb.B + w2 * cc.B);
-                    using (var brush = new SolidBrush(Color.FromArgb(255, r, gg, bb)))
-                        g.FillRectangle(brush, x, y, 1, 1);
+                    int bCol = (int)(w0 * ca.B + w1 * cb.B + w2 * cc.B);
+
+                    int idx = rowOffset + x * 4;
+                    if (idx >= 0 && idx < rgbValues.Length - 3)
+                    {
+                        rgbValues[idx] = (byte)bCol;     // B
+                        rgbValues[idx + 1] = (byte)gg;   // G
+                        rgbValues[idx + 2] = (byte)r;    // R
+                        rgbValues[idx + 3] = 255;        // A
+                    }
                 }
             }
         }

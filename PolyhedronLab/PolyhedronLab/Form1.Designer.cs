@@ -106,7 +106,7 @@
             tabMain.Location = new Point(4, 29);
             tabMain.Name = "tabMain";
             tabMain.Size = new Size(292, 593);
-            tabMain.Text = "Освещение (Гуро + Ламберт)";
+            tabMain.Text = "Освещение";
 
             lblShape.Location = new Point(10, 19); lblShape.Size = new Size(100, 25); lblShape.Text = "Многогранник:";
             cmbShape.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -117,7 +117,7 @@
             btnSave.Location = new Point(235, 48); btnSave.Size = new Size(60, 30); btnSave.Text = "Сохранить..."; btnSave.Click += btnSave_Click;
             lblOp.Location = new Point(10, 94); lblOp.Size = new Size(150, 25); lblOp.Text = "Преобразование:";
             cmbOp.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbOp.Items.AddRange(new object[] { "Смещение (dx,dy,dz)", "Масштаб (sx,sy,sz)", "Масштаб отн. центра (k)", "Поворот вокруг X (угол°)", "Поворот вокруг Y (угол°)", "Поворот вокруг Z (угол°)" });
+            cmbOp.Items.AddRange(new object[] { "Смещение (dx,dy,dz)", "Масштаб (sx,sy,sz)", "Поворот вокруг X (угол°)", "Поворот вокруг Y (угол°)", "Поворот вокруг Z (угол°)" });
             cmbOp.Location = new Point(10, 122); cmbOp.Size = new Size(285, 28);
             lblParams.Location = new Point(10, 169); lblParams.Size = new Size(270, 25); lblParams.Text = "Параметры (через запятую):";
             txtParams.Location = new Point(10, 198); txtParams.Size = new Size(285, 27); txtParams.Text = "0,0,0";
