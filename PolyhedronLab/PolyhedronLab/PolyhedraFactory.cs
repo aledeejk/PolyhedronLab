@@ -22,35 +22,88 @@ namespace PolyhedronLab
         public static Polyhedron Tetrahedron()
         {
             var p = new Polyhedron();
+            // 4 грани * 3 вершины = 12 уникальных вершин
             p.Vertices.AddRange(new[]
             {
-                new Point3D( 1,  1,  1), new Point3D( 1, -1, -1),
-                new Point3D(-1,  1, -1), new Point3D(-1, -1,  1),
+                // Грань 1 (0,1,2)
+                new Point3D( 1,  1,  1), new Point3D( 1, -1, -1), new Point3D(-1,  1, -1),
+                // Грань 2 (0,3,1)
+                new Point3D( 1,  1,  1), new Point3D(-1, -1,  1), new Point3D( 1, -1, -1),
+                // Грань 3 (0,2,3)
+                new Point3D( 1,  1,  1), new Point3D(-1,  1, -1), new Point3D(-1, -1,  1),
+                // Грань 4 (1,3,2)
+                new Point3D( 1, -1, -1), new Point3D(-1, -1,  1), new Point3D(-1,  1, -1),
             });
             p.Faces.AddRange(new[]
             {
-                new Face(new[]{0,1,2}), new Face(new[]{0,3,1}),
-                new Face(new[]{0,2,3}), new Face(new[]{1,3,2}),
+                new Face(new[]{0,1,2}), new Face(new[]{3,4,5}),
+                new Face(new[]{6,7,8}), new Face(new[]{9,10,11}),
             });
+
+            for (int i = 0; i < 4; i++)
+            {
+                p.UVs.Add(new Point2D(0.5, 1)); // Верх
+                p.UVs.Add(new Point2D(0, 0));   // Левый низ
+                p.UVs.Add(new Point2D(1, 0));   // Правый низ
+            }
             return p;
         }
 
         public static Polyhedron Hexahedron()
         {
             var p = new Polyhedron();
-            p.Vertices.AddRange(new[]
-            {
-                new Point3D(-1, -1, -1), new Point3D( 1, -1, -1),
-                new Point3D( 1,  1, -1), new Point3D(-1,  1, -1),
-                new Point3D(-1, -1,  1), new Point3D( 1, -1,  1),
-                new Point3D( 1,  1,  1), new Point3D(-1,  1,  1),
-            });
+
+            // Передняя грань (Z = -1)
+            p.Vertices.Add(new Point3D(-1, -1, -1));
+            p.Vertices.Add(new Point3D(-1, 1, -1));
+            p.Vertices.Add(new Point3D(1, 1, -1));
+            p.Vertices.Add(new Point3D(1, -1, -1));
+
+            // Задняя грань (Z = 1)
+            p.Vertices.Add(new Point3D(1, -1, 1));
+            p.Vertices.Add(new Point3D(1, 1, 1));
+            p.Vertices.Add(new Point3D(-1, 1, 1));
+            p.Vertices.Add(new Point3D(-1, -1, 1));
+
+            // Левая грань (X = -1)
+            p.Vertices.Add(new Point3D(-1, -1, -1));
+            p.Vertices.Add(new Point3D(-1, -1, 1));
+            p.Vertices.Add(new Point3D(-1, 1, 1));
+            p.Vertices.Add(new Point3D(-1, 1, -1));
+
+            // Правая грань (X = 1)
+            p.Vertices.Add(new Point3D(1, -1, -1));
+            p.Vertices.Add(new Point3D(1, 1, -1));
+            p.Vertices.Add(new Point3D(1, 1, 1));
+            p.Vertices.Add(new Point3D(1, -1, 1));
+
+            // Верхняя грань (Y = 1)
+            p.Vertices.Add(new Point3D(-1, 1, -1));
+            p.Vertices.Add(new Point3D(-1, 1, 1));
+            p.Vertices.Add(new Point3D(1, 1, 1));
+            p.Vertices.Add(new Point3D(1, 1, -1));
+
+            // Нижняя грань (Y = -1)
+            p.Vertices.Add(new Point3D(-1, -1, -1));
+            p.Vertices.Add(new Point3D(1, -1, -1));
+            p.Vertices.Add(new Point3D(1, -1, 1));
+            p.Vertices.Add(new Point3D(-1, -1, 1));
+
             p.Faces.AddRange(new[]
             {
-                new Face(new[]{0,3,2,1}), new Face(new[]{4,5,6,7}),
-                new Face(new[]{0,1,5,4}), new Face(new[]{2,3,7,6}),
-                new Face(new[]{1,2,6,5}), new Face(new[]{0,4,7,3}),
+                new Face(new[]{0,1,2,3}), new Face(new[]{4,5,6,7}),
+                new Face(new[]{8,9,10,11}), new Face(new[]{12,13,14,15}),
+                new Face(new[]{16,17,18,19}), new Face(new[]{20,21,22,23}),
             });
+
+            for (int i = 0; i < 6; i++)
+            {
+                // UV координаты для углов квадрата
+                p.UVs.Add(new Point2D(0, 1));
+                p.UVs.Add(new Point2D(0, 0));
+                p.UVs.Add(new Point2D(1, 0));
+                p.UVs.Add(new Point2D(1, 1));
+            }
             return p;
         }
 
@@ -58,17 +111,31 @@ namespace PolyhedronLab
         {
             var p = new Polyhedron();
             double phi = (1 + Math.Sqrt(5)) / 2;
-            p.Vertices.AddRange(new[]
-            {
+            var origV = new[] {
                 new Point3D( phi,  0,  0), new Point3D(-phi,  0,  0),
                 new Point3D( 0,  phi,  0), new Point3D( 0, -phi,  0),
                 new Point3D( 0,  0,  phi), new Point3D( 0,  0, -phi),
-            });
+            };
             int[,] f = {
                 {0,2,4},{2,1,4},{1,3,4},{3,0,4},
                 {2,0,5},{1,2,5},{3,1,5},{0,3,5}
             };
-            for (int i = 0; i < 8; i++) p.Faces.Add(new Face(new[] { f[i, 0], f[i, 1], f[i, 2] }));
+
+            // 8 граней * 3 вершины = 24 вершины
+            for (int i = 0; i < 8; i++)
+            {
+                p.Vertices.Add(origV[f[i, 0]]);
+                p.Vertices.Add(origV[f[i, 1]]);
+                p.Vertices.Add(origV[f[i, 2]]);
+                p.Faces.Add(new Face(new[] { i * 3, i * 3 + 1, i * 3 + 2 }));
+            }
+
+            for (int i = 0; i < 8; i++)
+            {
+                p.UVs.Add(new Point2D(0.5, 1));
+                p.UVs.Add(new Point2D(0, 0));
+                p.UVs.Add(new Point2D(1, 0));
+            }
             return p;
         }
 
@@ -85,16 +152,21 @@ namespace PolyhedronLab
                 new Point3D( phi, 0, -1), new Point3D( phi, 0,  1),
                 new Point3D(-phi, 0, -1), new Point3D(-phi, 0,  1),
             });
+
+            // Здесь изменен порядок обхода вершин (1-я и 2-я поменяны местами),
+            // чтобы нормали смотрели наружу и грани не удалялись рендерером.
             int[,] f = {
-                {0,11,5},{0,5,1},{0,1,7},{0,7,10},{0,10,11},
-                {1,5,9},{5,11,4},{11,10,2},{10,7,6},{7,1,8},
-                {3,9,4},{3,4,2},{3,2,6},{3,6,8},{3,8,9},
-                {4,9,5},{2,4,11},{6,2,10},{8,6,7},{9,8,1}
+                {0,5,11},{0,1,5},{0,7,1},{0,10,7},{0,11,10},
+                {1,9,5},{5,4,11},{11,2,10},{10,6,7},{7,8,1},
+                {3,4,9},{3,2,4},{3,6,2},{3,8,6},{3,9,8},
+                {4,5,9},{2,11,4},{6,10,2},{8,7,6},{9,1,8}
             };
-            for (int i = 0; i < 20; i++) p.Faces.Add(new Face(new[] { f[i, 0], f[i, 1], f[i, 2] }));
+
+            for (int i = 0; i < 20; i++)
+                p.Faces.Add(new Face(new[] { f[i, 0], f[i, 1], f[i, 2] }));
+
             return p;
         }
-
         public static Polyhedron Dodecahedron()
         {
             var p = new Polyhedron();
@@ -146,5 +218,6 @@ namespace PolyhedronLab
             }
             return p;
         }
+
     }
 }

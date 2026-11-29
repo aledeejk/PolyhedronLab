@@ -8,6 +8,9 @@ namespace PolyhedronLab
         public List<Point3D> Vertices { get; } = new List<Point3D>();
         public List<Face> Faces { get; } = new List<Face>();
 
+        // ВОТ ЭТА СТРОКА ДОЛЖНА БЫТЬ:
+        public List<Point2D> UVs { get; } = new List<Point2D>();
+
         public Point3D Center
         {
             get
@@ -24,12 +27,13 @@ namespace PolyhedronLab
             var copy = new Polyhedron();
             foreach (var v in Vertices) copy.Vertices.Add(v.Apply(m));
             foreach (var f in Faces) copy.Faces.Add(new Face(f.Indices));
+
+            // Копируем UV
+            foreach (var uv in UVs) copy.UVs.Add(uv);
+
             return copy;
         }
 
-        /// <summary>
-        /// Возвращает нормаль к каждой вершине: усреднение нормалей смежных граней.
-        /// </summary>
         public List<Point3D> ComputeVertexNormals()
         {
             var normals = new List<Point3D>(new Point3D[Vertices.Count]);
