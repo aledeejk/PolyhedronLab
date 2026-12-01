@@ -164,7 +164,14 @@ namespace PolyhedronLab
 
             for (int i = 0; i < 20; i++)
                 p.Faces.Add(new Face(new[] { f[i, 0], f[i, 1], f[i, 2] }));
-
+            // Добавляем простые UV для каждой треугольной грани (20 граней * 3 вершины = 60 UV)
+            p.UVs.Clear();
+            for (int i = 0; i < 20; i++)
+            {
+                p.UVs.Add(new Point2D(0.5, 1)); // Верх
+                p.UVs.Add(new Point2D(0, 0));   // Левый низ
+                p.UVs.Add(new Point2D(1, 0));   // Правый низ
+            }
             return p;
         }
         public static Polyhedron Dodecahedron()
@@ -215,6 +222,16 @@ namespace PolyhedronLab
                     return Math.Atan2(y, x);
                 }));
                 p.Faces.Add(new Face(sorted));
+            }
+            p.UVs.Clear();
+            for (int i = 0; i < 12; i++) // 12 граней
+            {
+                // Раскладываем по кругу
+                p.UVs.Add(new Point2D(0.5, 1.0));
+                p.UVs.Add(new Point2D(0.0, 0.6));
+                p.UVs.Add(new Point2D(0.2, 0.0));
+                p.UVs.Add(new Point2D(0.8, 0.0));
+                p.UVs.Add(new Point2D(1.0, 0.6));
             }
             return p;
         }
