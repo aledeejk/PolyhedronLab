@@ -167,7 +167,18 @@ namespace PolyhedronLab
             canvas.Invalidate();
         }
 
-        // ----- Вспомогательные -----
+        // НОВЫЙ ОБРАБОТЧИК ДЛЯ ЧЕКБОКСОВ
+        private void chkRenderMode_Changed(object sender, EventArgs e)
+        {
+            if (_renderer != null)
+            {
+                _renderer.UsePhong = chkPhong.Checked;
+                _renderer.UseTexture = chkTexture.Checked;
+                canvas.Invalidate(); // Перерисовать сцену
+            }
+        }
+
+        //  Вспомогательные 
         private double[] ParseParams(string text)
         {
             text = text.Trim();
@@ -188,5 +199,6 @@ namespace PolyhedronLab
         {
             if (p.Length < n) throw new ArgumentException($"Требуется {n} параметр(ов), получено {p.Length}.");
         }
+
     }
 }
