@@ -19,8 +19,6 @@
             tabMain = new TabPage();
             lblShape = new Label();
             cmbShape = new ComboBox();
-            btnLoad = new Button();
-            btnSave = new Button();
             lblOp = new Label();
             cmbOp = new ComboBox();
             lblParams = new Label();
@@ -66,9 +64,9 @@
             lblStatus.BackColor = Color.LightGray;
             lblStatus.Dock = DockStyle.Top;
             lblStatus.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblStatus.Location = new Point(10, 638);
+            lblStatus.Location = new Point(10, 663);
             lblStatus.Name = "lblStatus";
-            lblStatus.Size = new Size(368, 38);
+            lblStatus.Size = new Size(368, 69);
             lblStatus.TabIndex = 0;
             lblStatus.Text = "Готово";
             lblStatus.TextAlign = ContentAlignment.MiddleLeft;
@@ -80,15 +78,13 @@
             tabControl.Location = new Point(10, 12);
             tabControl.Name = "tabControl";
             tabControl.SelectedIndex = 0;
-            tabControl.Size = new Size(368, 626);
+            tabControl.Size = new Size(368, 651);
             tabControl.TabIndex = 1;
             // 
             // tabMain
             // 
             tabMain.Controls.Add(lblShape);
             tabMain.Controls.Add(cmbShape);
-            tabMain.Controls.Add(btnLoad);
-            tabMain.Controls.Add(btnSave);
             tabMain.Controls.Add(lblOp);
             tabMain.Controls.Add(cmbOp);
             tabMain.Controls.Add(lblParams);
@@ -107,7 +103,7 @@
             tabMain.Controls.Add(chkTexture);
             tabMain.Location = new Point(4, 29);
             tabMain.Name = "tabMain";
-            tabMain.Size = new Size(360, 593);
+            tabMain.Size = new Size(360, 618);
             tabMain.TabIndex = 0;
             tabMain.Text = "Освещение";
             // 
@@ -115,7 +111,7 @@
             // 
             lblShape.Location = new Point(10, 19);
             lblShape.Name = "lblShape";
-            lblShape.Size = new Size(100, 25);
+            lblShape.Size = new Size(180, 25);
             lblShape.TabIndex = 0;
             lblShape.Text = "Многогранник:";
             // 
@@ -125,27 +121,9 @@
             cmbShape.Items.AddRange(new object[] { "Тетраэдр", "Гексаэдр (куб)", "Октаэдр", "Икосаэдр", "Додекаэдр" });
             cmbShape.Location = new Point(10, 48);
             cmbShape.Name = "cmbShape";
-            cmbShape.Size = new Size(157, 28);
+            cmbShape.Size = new Size(285, 28);
             cmbShape.TabIndex = 1;
             cmbShape.SelectedIndexChanged += cmbShape_SelectedIndexChanged;
-            // 
-            // btnLoad
-            // 
-            btnLoad.Location = new Point(166, 48);
-            btnLoad.Name = "btnLoad";
-            btnLoad.Size = new Size(91, 30);
-            btnLoad.TabIndex = 2;
-            btnLoad.Text = "Загрузить...";
-            btnLoad.Click += btnLoad_Click;
-            // 
-            // btnSave
-            // 
-            btnSave.Location = new Point(263, 48);
-            btnSave.Name = "btnSave";
-            btnSave.Size = new Size(91, 30);
-            btnSave.TabIndex = 3;
-            btnSave.Text = "Сохранить...";
-            btnSave.Click += btnSave_Click;
             // 
             // lblOp
             // 
@@ -168,9 +146,9 @@
             // 
             lblParams.Location = new Point(10, 169);
             lblParams.Name = "lblParams";
-            lblParams.Size = new Size(270, 25);
+            lblParams.Size = new Size(347, 25);
             lblParams.TabIndex = 6;
-            lblParams.Text = "Параметры (через запятую):";
+            lblParams.Text = "Параметры преобразования (через запятую):";
             // 
             // txtParams
             // 
@@ -211,9 +189,9 @@
             // 
             lblLightPos.Location = new Point(10, 340);
             lblLightPos.Name = "lblLightPos";
-            lblLightPos.Size = new Size(200, 25);
+            lblLightPos.Size = new Size(260, 25);
             lblLightPos.TabIndex = 11;
-            lblLightPos.Text = "Позиция источника (x,y,z):";
+            lblLightPos.Text = "Позиция источника света (x,y,z):";
             // 
             // txtLightPos
             // 
@@ -221,15 +199,15 @@
             txtLightPos.Name = "txtLightPos";
             txtLightPos.Size = new Size(285, 27);
             txtLightPos.TabIndex = 12;
-            txtLightPos.Text = "5,5,5";
+            txtLightPos.Text = "10,10,10";
             // 
             // lblLightColor
             // 
             lblLightColor.Location = new Point(10, 395);
             lblLightColor.Name = "lblLightColor";
-            lblLightColor.Size = new Size(200, 25);
+            lblLightColor.Size = new Size(285, 25);
             lblLightColor.TabIndex = 13;
-            lblLightColor.Text = "Цвет источника (R,G,B):";
+            lblLightColor.Text = "Цвет источника света (R,G,B):";
             // 
             // txtLightColor
             // 
@@ -290,7 +268,7 @@
             // 
             grpProjection.Controls.Add(rbAxonometric);
             grpProjection.Controls.Add(rbPerspective);
-            grpProjection.Location = new Point(14, 696);
+            grpProjection.Location = new Point(14, 772);
             grpProjection.Name = "grpProjection";
             grpProjection.Size = new Size(270, 88);
             grpProjection.TabIndex = 2;
@@ -337,7 +315,7 @@
             Controls.Add(canvas);
             Controls.Add(panelLeft);
             Name = "Form1";
-            Text = "ЛР12 — Текстурирование + Фонг";
+            Text = "ЛР9. Освещение и текстурирование";
             panelLeft.ResumeLayout(false);
             tabControl.ResumeLayout(false);
             tabMain.ResumeLayout(false);
@@ -354,8 +332,6 @@
         private TabPage tabMain;
         private Label lblShape;
         private ComboBox cmbShape;
-        private Button btnLoad;
-        private Button btnSave;
         private Label lblOp;
         private ComboBox cmbOp;
         private Label lblParams;
