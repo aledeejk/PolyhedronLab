@@ -143,7 +143,7 @@ namespace PolyhedronLab
         {
             var p = new Polyhedron();
             double phi = (1 + Math.Sqrt(5)) / 2;
-            p.Vertices.AddRange(new[]
+            var icoVerts = new[]
             {
                 new Point3D(-1,  phi, 0), new Point3D( 1,  phi, 0),
                 new Point3D(-1, -phi, 0), new Point3D( 1, -phi, 0),
@@ -151,26 +151,27 @@ namespace PolyhedronLab
                 new Point3D( 0, -1, -phi), new Point3D( 0,  1, -phi),
                 new Point3D( phi, 0, -1), new Point3D( phi, 0,  1),
                 new Point3D(-phi, 0, -1), new Point3D(-phi, 0,  1),
-            });
-
-            // Здесь изменен порядок обхода вершин (1-я и 2-я поменяны местами),
-            // чтобы нормали смотрели наружу и грани не удалялись рендерером.
-            int[,] f = {
-                {0,5,11},{0,1,5},{0,7,1},{0,10,7},{0,11,10},
-                {1,9,5},{5,4,11},{11,2,10},{10,6,7},{7,8,1},
-                {3,4,9},{3,2,4},{3,6,2},{3,8,6},{3,9,8},
-                {4,5,9},{2,11,4},{6,10,2},{8,7,6},{9,1,8}
             };
 
-            for (int i = 0; i < 20; i++)
-                p.Faces.Add(new Face(new[] { f[i, 0], f[i, 1], f[i, 2] }));
-            // Добавляем простые UV для каждой треугольной грани (20 граней * 3 вершины = 60 UV)
-            p.UVs.Clear();
+            int[,] f = {
+                        {0,5,11},{0,1,5},{0,7,1},{0,10,7},{0,11,10},
+                        {1,9,5},{5,4,11},{11,2,10},{10,6,7},{7,8,1},
+                        {3,4,9},{3,2,4},{3,6,2},{3,8,6},{3,9,8},
+                        {4,5,9},{2,11,4},{6,10,2},{8,7,6},{9,1,8}
+                        };
+
+            // 20 граней × 3 вершины = 60
             for (int i = 0; i < 20; i++)
             {
-                p.UVs.Add(new Point2D(0.5, 1)); // Верх
-                p.UVs.Add(new Point2D(0, 0));   // Левый низ
-                p.UVs.Add(new Point2D(1, 0));   // Правый низ
+                int baseIdx = p.Vertices.Count;
+                p.Vertices.Add(icoVerts[f[i, 0]]);
+                p.Vertices.Add(icoVerts[f[i, 1]]);
+                p.Vertices.Add(icoVerts[f[i, 2]]);
+                p.Faces.Add(new Face(new[] { baseIdx, baseIdx + 1, baseIdx + 2 }));
+
+                p.UVs.Add(new Point2D(0.5, 1)); // верх
+                p.UVs.Add(new Point2D(0.0, 0)); // левый низ
+                p.UVs.Add(new Point2D(1.0, 0)); // правый низ
             }
             return p;
         }
@@ -187,51 +188,65 @@ namespace PolyhedronLab
                 new Point3D( phi, 0, -1), new Point3D( phi, 0,  1),
                 new Point3D(-phi, 0, -1), new Point3D(-phi, 0,  1),
             };
-            int[][] icoFaces = {
+            int[][] icoFaces =
+            {
                 new[]{0,11,5}, new[]{0,5,1}, new[]{0,1,7}, new[]{0,7,10}, new[]{0,10,11},
-                new[]{1,5,9}, new[]{5,11,4}, new[]{11,10,2}, new[]{10,7,6}, new[]{7,1,8},
-                new[]{3,9,4}, new[]{3,4,2}, new[]{3,2,6}, new[]{3,6,8}, new[]{3,8,9},
-                new[]{4,9,5}, new[]{2,4,11}, new[]{6,2,10}, new[]{8,6,7}, new[]{9,8,1}
+                new[]{1,5,9},  new[]{5,11,4},new[]{11,10,2},new[]{10,7,6}, new[]{7,1,8},
+                new[]{3,9,4},  new[]{3,4,2}, new[]{3,2,6}, new[]{3,6,8}, new[]{3,8,9},
+                new[]{4,9,5},  new[]{2,4,11},new[]{6,2,10},new[]{8,6,7}, new[]{9,8,1}
             };
+
+            // 20 «додекаэдрических» вершин = центры 20 граней икосаэдра
+            var dodecaVerts = new List<Point3D>();
             for (int i = 0; i < icoFaces.Length; i++)
             {
                 var v1 = icoVerts[icoFaces[i][0]];
                 var v2 = icoVerts[icoFaces[i][1]];
                 var v3 = icoVerts[icoFaces[i][2]];
-                var c = new Point3D((v1.X + v2.X + v3.X) / 3.0, (v1.Y + v2.Y + v3.Y) / 3.0, (v1.Z + v2.Z + v3.Z) / 3.0);
-                p.Vertices.Add(c.Normalized());
+                var c = new Point3D(
+                    (v1.X + v2.X + v3.X) / 3.0,
+                    (v1.Y + v2.Y + v3.Y) / 3.0,
+                    (v1.Z + v2.Z + v3.Z) / 3.0);
+                dodecaVerts.Add(c.Normalized());
             }
+
+            // Строим 12 пятиугольных граней и дублируем вершины.
             for (int i = 0; i < 12; i++)
             {
                 var faceIdx = new List<int>();
                 for (int f = 0; f < icoFaces.Length; f++)
                     if (icoFaces[f][0] == i || icoFaces[f][1] == i || icoFaces[f][2] == i)
                         faceIdx.Add(f);
+
                 var center = new Point3D(0, 0, 0);
-                foreach (var idx in faceIdx) center += p.Vertices[idx];
+                foreach (var idx in faceIdx) center += dodecaVerts[idx];
                 center = center * (1.0 / faceIdx.Count);
+
                 var axis = icoVerts[i].Normalized();
                 var u = Point3D.Cross(axis, new Point3D(0, 1, 0));
                 if (u.Length < 0.1) u = Point3D.Cross(axis, new Point3D(1, 0, 0));
                 u = u.Normalized();
                 var v = Point3D.Cross(axis, u).Normalized();
+
                 var sorted = Enumerable.ToArray(Enumerable.OrderBy(faceIdx, idx =>
                 {
-                    var dir = p.Vertices[idx] - center;
+                    var dir = dodecaVerts[idx] - center;
                     double x = Point3D.Dot(dir, u), y = Point3D.Dot(dir, v);
                     return Math.Atan2(y, x);
                 }));
-                p.Faces.Add(new Face(sorted));
-            }
-            p.UVs.Clear();
-            for (int i = 0; i < 12; i++) // 12 граней
-            {
-                // Раскладываем по кругу
-                p.UVs.Add(new Point2D(0.5, 1.0));
-                p.UVs.Add(new Point2D(0.0, 0.6));
-                p.UVs.Add(new Point2D(0.2, 0.0));
-                p.UVs.Add(new Point2D(0.8, 0.0));
-                p.UVs.Add(new Point2D(1.0, 0.6));
+
+                int baseIdx = p.Vertices.Count;
+                for (int k = 0; k < sorted.Length; k++)
+                    p.Vertices.Add(dodecaVerts[sorted[k]]);
+                p.Faces.Add(new Face(Enumerable.Range(baseIdx, sorted.Length).ToList()));
+
+                // UV пятиугольника — по кругу
+                for (int k = 0; k < 5; k++)
+                {
+                    double angle = 2 * Math.PI * k / 5.0 - Math.PI / 2.0;
+                    p.UVs.Add(new Point2D(0.5 + 0.4 * Math.Cos(angle),
+                                          0.5 + 0.4 * Math.Sin(angle)));
+                }
             }
             return p;
         }

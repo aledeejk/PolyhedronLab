@@ -7,7 +7,7 @@ namespace PolyhedronLab
 {
     public class Light
     {
-        public Point3D Position = new Point3D(5, 5, 5);
+        public Point3D Position = new Point3D(10, 10, 10);
         public Color Color = Color.White;
         public double Intensity = 1.0;
     }
@@ -20,8 +20,6 @@ namespace PolyhedronLab
 
         public Color ObjectColor { get; set; } = Color.SteelBlue;
         public Light Light { get; set; } = new Light();
-
-        // Новые свойства для переключения режимов
         public bool UsePhong { get; set; } = true;
         public bool UseTexture { get; set; } = true;
 
@@ -98,7 +96,7 @@ namespace PolyhedronLab
                 foreach (var idx in face.Indices) sum += depths[idx];
                 visibleFaces.Add((face, sum / face.Indices.Count));
             }
-            visibleFaces.Sort((a, b) => a.avg.CompareTo(b.avg)); // Сортировка по глубине (Painter's algorithm)
+            visibleFaces.Sort((a, b) => a.avg.CompareTo(b.avg)); // Сортировка по глубине
 
             int width = (int)Math.Max(1, g.VisibleClipBounds.Width);
             int height = (int)Math.Max(1, g.VisibleClipBounds.Height);
@@ -178,6 +176,26 @@ namespace PolyhedronLab
             return Color.FromArgb(255, r, gg, b);
         }
 
+        // 1.2 Модель туншейдинг
+        private Color ShadeToon(Point3D point, Point3D normal)
+        {
+            var L = (Light.Position - point).Normalized();
+            var N = normal.Normalized();
+            double diff = Math.Max(0.0, Point3D.Dot(N, L));
+
+            // 4 полосы яркости
+            double k;
+            if (diff < 0.20) k = 0.30;
+            else if (diff < 0.50) k = 0.55;
+            else if (diff < 0.80) k = 0.80;
+            else k = 1.00;
+
+            int r = (int)Math.Min(255, ObjectColor.R * Light.Color.R / 255.0 * k);
+            int gg = (int)Math.Min(255, ObjectColor.G * Light.Color.G / 255.0 * k);
+            int b = (int)Math.Min(255, ObjectColor.B * Light.Color.B / 255.0 * k);
+            return Color.FromArgb(255, r, gg, b);
+        }
+
         private void RasterizeTriangle(byte[] rgbValues, int imgWidth, int imgHeight, int stride,
             PointF a, PointF b, PointF c,
             Color ca, Color cb, Color cc, // Цвета (Гуро)
@@ -227,26 +245,28 @@ namespace PolyhedronLab
                         // Освещение для текстуры (берем интерполированную нормаль для Фонга)
                         Point3D interpN = (na * w0 + nb * w1 + nc * w2).Normalized();
                         Point3D wPos = wa * w0 + wb * w1 + wc * w2;
-                        var lightCol = ShadeLambert(wPos, interpN);
 
-                        // Модуляция текстуры светом
-                        double lightFactor = lightCol.R / 255.0; // Берем яркость из R-канала
+                        var lightCol = UsePhong ? ShadeToon(wPos, interpN)
+                                                : ShadeLambert(wPos, interpN);
 
-                        r = (int)(texColor.R * lightFactor);
-                        gg = (int)(texColor.G * lightFactor);
-                        bCol = (int)(texColor.B * lightFactor);
+                        // Поканальный расчет освещения
+                        r = texColor.R * lightCol.R / 255;
+                        gg = texColor.G * lightCol.G / 255;
+                        bCol = texColor.B * lightCol.B / 255;
                     }
                     else if (UsePhong)
                     {
-                        // 3. Шейдинг Фонга: интерполяция нормалей и расчет света на пиксель
+                        // 1.2 Шейдинг Фонга для модели туншейдинг:
+                        // Интерполировать нормали между вершинами методом интерполяции, с последующей нормализацией.
+                        // Закрасить грань, вычисляя цвет в соответствии с моделью туншейдинга и интерполированной нормалью.
                         Point3D interpN = (na * w0 + nb * w1 + nc * w2).Normalized();
                         Point3D wPos = wa * w0 + wb * w1 + wc * w2;
-                        var pixelColor = ShadeLambert(wPos, interpN);
+                        var pixelColor = ShadeToon(wPos, interpN);
                         r = pixelColor.R; gg = pixelColor.G; bCol = pixelColor.B;
                     }
                     else
                     {
-                        // 4. Шейдинг Гуро (старый метод)
+                        // 1.1 Шейдинг Гуро
                         r = (int)(w0 * ca.R + w1 * cb.R + w2 * cc.R);
                         gg = (int)(w0 * ca.G + w1 * cb.G + w2 * cc.G);
                         bCol = (int)(w0 * ca.B + w1 * cb.B + w2 * cc.B);

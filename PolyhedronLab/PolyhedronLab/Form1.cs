@@ -199,6 +199,5 @@ namespace PolyhedronLab
         {
             if (p.Length < n) throw new ArgumentException($"Требуется {n} параметр(ов), получено {p.Length}.");
         }
-
     }
 }
