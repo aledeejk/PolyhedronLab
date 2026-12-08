@@ -135,17 +135,12 @@ namespace PolyhedronLab
                         uvs[i] = (poly.UVs.Count > vi) ? poly.UVs[vi] : new Point2D(0, 0);
                     }
 
-                    // Разбиваем многоугольник на треугольники (веером)
-                    for (int i = 1; i < pts.Length - 1; i++)
-                    {
-                        RasterizeTriangle(rgbValues, width, height, stride,
-                            pts[0], pts[i], pts[i + 1],
-                            colors[0], colors[i], colors[i + 1],
-                            norms[0], norms[i], norms[i + 1],
-                            worldCoords[face.Indices[0]], worldCoords[face.Indices[i]], worldCoords[face.Indices[i + 1]],
-                            uvs[0], uvs[i], uvs[i + 1],
-                            zVals[0], zVals[i], zVals[i + 1]);
-                    }
+                    // Собираем мировые координаты для текущей грани
+                    Point3D[] faceWorlds = new Point3D[pts.Length];
+                    for (int i = 0; i < pts.Length; i++) faceWorlds[i] = worldCoords[face.Indices[i]];
+
+                    // Заливаем грань целиком билинейной интерполяцией
+                    RasterizePolygon(rgbValues, width, height, stride, pts, colors, norms, faceWorlds, uvs, zVals);
                 }
 
                 System.Runtime.InteropServices.Marshal.Copy(rgbValues, 0, ptr, bytes);
@@ -196,80 +191,101 @@ namespace PolyhedronLab
             return Color.FromArgb(255, r, gg, b);
         }
 
-        private void RasterizeTriangle(byte[] rgbValues, int imgWidth, int imgHeight, int stride,
-            PointF a, PointF b, PointF c,
-            Color ca, Color cb, Color cc, // Цвета (Гуро)
-            Point3D na, Point3D nb, Point3D nc, // Нормали (Фонг)
-            Point3D wa, Point3D wb, Point3D wc, // Мировые коорд (Свет)
-            Point2D uva, Point2D uvb, Point2D uvc, // UV (Текстура)
-            double za, double zb, double zc) // Глубина Z
+        private void RasterizePolygon(byte[] rgbValues, int imgWidth, int imgHeight, int stride,
+    PointF[] pts, Color[] colors, Point3D[] norms, Point3D[] wCoords, Point2D[] uvs, double[] zVals)
         {
-            int minX = (int)Math.Max(0, Math.Min(a.X, Math.Min(b.X, c.X)));
-            int maxX = (int)Math.Min(imgWidth - 1, Math.Max(a.X, Math.Max(b.X, c.X)));
-            int minY = (int)Math.Max(0, Math.Min(a.Y, Math.Min(b.Y, c.Y)));
-            int maxY = (int)Math.Min(imgHeight - 1, Math.Max(a.Y, Math.Max(b.Y, c.Y)));
+            int n = pts.Length;
+            if (n < 3) return;
 
-            float d = (b.Y - c.Y) * (a.X - c.X) + (c.X - b.X) * (a.Y - c.Y);
-            if (Math.Abs(d) < 1e-5f) return;
+            double minYf = double.MaxValue, maxYf = double.MinValue;
+            for (int i = 0; i < n; i++)
+            {
+                if (pts[i].Y < minYf) minYf = pts[i].Y;
+                if (pts[i].Y > maxYf) maxYf = pts[i].Y;
+            }
+            int minY = (int)Math.Max(0, Math.Floor(minYf));
+            int maxY = (int)Math.Min(imgHeight - 1, Math.Ceiling(maxYf));
 
             for (int y = minY; y <= maxY; y++)
             {
                 int rowOffset = y * stride;
-                for (int x = minX; x <= maxX; x++)
+                List<Intersection> intersections = new List<Intersection>();
+
+                // 1-й проход: находим пересечения скан-линии с рёбрами (линейная интерполяция по Y)
+                for (int i = 0; i < n; i++)
                 {
-                    // Барицентрические координаты
-                    float w0 = ((b.Y - c.Y) * (x - c.X) + (c.X - b.X) * (y - c.Y)) / d;
-                    float w1 = ((c.Y - a.Y) * (x - c.X) + (a.X - c.X) * (y - c.Y)) / d;
-                    float w2 = 1 - w0 - w1;
-                    if (w0 < 0 || w1 < 0 || w2 < 0) continue; // Вне треугольника
+                    int j = (i + 1) % n;
+                    PointF p1 = pts[i];
+                    PointF p2 = pts[j];
+
+                    if (p1.Y == p2.Y) continue; // горизонтальное ребро пропускаем
+
+                    if ((y >= p1.Y && y < p2.Y) || (y >= p2.Y && y < p1.Y))
+                    {
+                        double t = (y - p1.Y) / (p2.Y - p1.Y);
+                        double x = p1.X + t * (p2.X - p1.X);
+
+                        intersections.Add(new Intersection
+                        {
+                            X = x,
+                            C = InterpolateColor(colors[i], colors[j], t),
+                            N = InterpolatePoint3D(norms[i], norms[j], t),
+                            W = InterpolatePoint3D(wCoords[i], wCoords[j], t),
+                            UV = InterpolatePoint2D(uvs[i], uvs[j], t),
+                            Z = zVals[i] + t * (zVals[j] - zVals[i])
+                        });
+                    }
+                }
+
+                if (intersections.Count < 2) continue;
+                intersections.Sort((a, b) => a.X.CompareTo(b.X));
+
+                var left = intersections[0];
+                var right = intersections[intersections.Count - 1];
+
+                int startX = (int)Math.Max(0, Math.Ceiling(left.X));
+                int endX = (int)Math.Min(imgWidth - 1, Math.Floor(right.X));
+
+                if (startX > endX) continue;
+
+                // 2-й проход: интерполяция вдоль строки (линейная интерполяция по X)
+                for (int x = startX; x <= endX; x++)
+                {
+                    double t = (right.X - left.X) > 1e-5 ? (x - left.X) / (right.X - left.X) : 0;
+
+                    Color c = InterpolateColor(left.C, right.C, t);
+                    Point3D nrm = InterpolatePoint3D(left.N, right.N, t);
+                    Point3D wPos = InterpolatePoint3D(left.W, right.W, t);
+                    Point2D uv = InterpolatePoint2D(left.UV, right.UV, t);
 
                     int r, gg, bCol;
 
-                    // 1. Перспективно-корректная интерполяция глубины (Z)
-                    double zInterp = 1.0 / (w0 / za + w1 / zb + w2 / zc);
-
                     if (UseTexture)
                     {
-                        // 2. Перспективно-корректная интерполяция UV
-                        double u = (w0 * uva.U / za + w1 * uvb.U / zb + w2 * uvc.U / zc) * zInterp;
-                        double v = (w0 * uva.V / za + w1 * uvb.V / zb + w2 * uvc.V / zc) * zInterp;
-
-                        // Сэмплирование текстуры (с заворотом)
-                        int texX = (int)(u * (textureBitmap.Width - 1)) % textureBitmap.Width;
-                        int texY = (int)(v * (textureBitmap.Height - 1)) % textureBitmap.Height;
+                        int texX = (int)(uv.U * (textureBitmap.Width - 1)) % textureBitmap.Width;
+                        int texY = (int)(uv.V * (textureBitmap.Height - 1)) % textureBitmap.Height;
                         if (texX < 0) texX += textureBitmap.Width;
                         if (texY < 0) texY += textureBitmap.Height;
 
                         var texColor = textureBitmap.GetPixel(texX, texY);
+                        Point3D interpN = nrm.Normalized();
+                        var lightCol = UsePhong ? ShadeToon(wPos, interpN) : ShadeLambert(wPos, interpN);
 
-                        // Освещение для текстуры (берем интерполированную нормаль для Фонга)
-                        Point3D interpN = (na * w0 + nb * w1 + nc * w2).Normalized();
-                        Point3D wPos = wa * w0 + wb * w1 + wc * w2;
-
-                        var lightCol = UsePhong ? ShadeToon(wPos, interpN)
-                                                : ShadeLambert(wPos, interpN);
-
-                        // Поканальный расчет освещения
                         r = texColor.R * lightCol.R / 255;
                         gg = texColor.G * lightCol.G / 255;
                         bCol = texColor.B * lightCol.B / 255;
                     }
                     else if (UsePhong)
                     {
-                        // 1.2 Шейдинг Фонга для модели туншейдинг:
-                        // Интерполировать нормали между вершинами методом интерполяции, с последующей нормализацией.
-                        // Закрасить грань, вычисляя цвет в соответствии с моделью туншейдинга и интерполированной нормалью.
-                        Point3D interpN = (na * w0 + nb * w1 + nc * w2).Normalized();
-                        Point3D wPos = wa * w0 + wb * w1 + wc * w2;
-                        var pixelColor = ShadeToon(wPos, interpN);
-                        r = pixelColor.R; gg = pixelColor.G; bCol = pixelColor.B;
+                        // 1.2 Шейдинг Фонга для туншейдинга
+                        Point3D interpN = nrm.Normalized();
+                        var pc = ShadeToon(wPos, interpN);
+                        r = pc.R; gg = pc.G; bCol = pc.B;
                     }
                     else
                     {
-                        // 1.1 Шейдинг Гуро
-                        r = (int)(w0 * ca.R + w1 * cb.R + w2 * cc.R);
-                        gg = (int)(w0 * ca.G + w1 * cb.G + w2 * cc.G);
-                        bCol = (int)(w0 * ca.B + w1 * cb.B + w2 * cc.B);
+                        // 1.1 Шейдинг Гуро для Ламберта
+                        r = c.R; gg = c.G; bCol = c.B;
                     }
 
                     int idx = rowOffset + x * 4;
@@ -282,6 +298,40 @@ namespace PolyhedronLab
                     }
                 }
             }
+        }
+
+        // Вспомогательные методы и структура
+        private struct Intersection
+        {
+            public double X;
+            public Color C;
+            public Point3D N;
+            public Point3D W;
+            public Point2D UV;
+            public double Z;
+        }
+
+        private Color InterpolateColor(Color c1, Color c2, double t)
+        {
+            return Color.FromArgb(
+                (int)(c1.R + (c2.R - c1.R) * t),
+                (int)(c1.G + (c2.G - c1.G) * t),
+                (int)(c1.B + (c2.B - c1.B) * t));
+        }
+
+        private Point3D InterpolatePoint3D(Point3D p1, Point3D p2, double t)
+        {
+            return new Point3D(
+                p1.X + (p2.X - p1.X) * t,
+                p1.Y + (p2.Y - p1.Y) * t,
+                p1.Z + (p2.Z - p1.Z) * t);
+        }
+
+        private Point2D InterpolatePoint2D(Point2D p1, Point2D p2, double t)
+        {
+            return new Point2D(
+                p1.U + (p2.U - p1.U) * t,
+                p1.V + (p2.V - p1.V) * t);
         }
 
         private void DrawAxes(Graphics g, int cx, int cy, Matrix4x4 view, double len)
